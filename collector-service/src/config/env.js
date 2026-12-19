@@ -33,6 +33,8 @@ const env = {
   },
 
   // External API keys
+  twitterProvider: optionalEnv("TWITTER_PROVIDER", "twitterapi").trim().toLowerCase(),
+  blipbirdApiKey: optionalEnv("BLIPBIRD_API_KEY", "").trim(),
   twitterApiKey: optionalEnv("TWITTER_API_KEY", ""),
   twitterBearerToken: optionalEnv("TWITTER_BEARER_TOKEN", ""),
   youtubeApiKey: optionalEnv("YOUTUBE_API_KEY", ""),

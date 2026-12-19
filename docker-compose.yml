@@ -37,6 +37,8 @@ services:
       - MONGODB_URI=${MONGODB_URI}
       - RABBITMQ_URL=${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672}
       - SENTIMENT_SERVICE_URL=http://sentiment-service:8030
+      - TWITTER_PROVIDER=${TWITTER_PROVIDER:-twitterapi}
+      - BLIPBIRD_API_KEY=${BLIPBIRD_API_KEY:-}
       - TWITTER_API_KEY=${TWITTER_API_KEY:-}
       - TWITTER_BEARER_TOKEN=${TWITTER_BEARER_TOKEN:-}
       - TWITTER_API_SECRET=${TWITTER_API_SECRET:-}

@@ -81,7 +81,11 @@ RABBITMQ_URL=amqp://guest:guest@localhost:5672
 SENTIMENT_SERVICE_URL=http://localhost:8030
 
 # Social & News API Keys
-TWITTER_API_KEY=YOUR_TWITTER_API_KEY
+# TwitterAPI.io has shut down. For paid X search use TWITTER_PROVIDER=blipbird
+# with its own BLIPBIRD_API_KEY. Full result pages count before local time filtering.
+TWITTER_PROVIDER=twitterapi
+BLIPBIRD_API_KEY=
+TWITTER_API_KEY=
 REDDIT_CLIENT_ID=YOUR_REDDIT_CLIENT_ID
 REDDIT_CLIENT_SECRET=YOUR_REDDIT_CLIENT_SECRET
 REDDIT_USER_AGENT=SentiMind/1.0
