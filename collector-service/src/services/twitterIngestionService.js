@@ -3,12 +3,14 @@ const { env } = require("../config/env");
 const { resolveHours, getWindowRange } = require("./timeWindow");
 
 /**
- * Fetch recent mentions from X (Twitter) using Twitter API.io
+ * Fetch recent mentions from X (Twitter) using the configured search provider
  */
 
 async function fetchTwitterMentions({ keyword, limit = 20, hours }) {
-  if (!env.twitterApiKey) {
-    const err = new Error("Twitter API.io key is not configured");
+  const useBlipbird = env.twitterProvider === "blipbird";
+  const apiKey = useBlipbird ? env.blipbirdApiKey : env.twitterApiKey;
+  if ((!useBlipbird && env.twitterProvider !== "twitterapi") || !apiKey) {
+    const err = new Error("Twitter search provider or matching key is not configured");
     err.status = 500;
     err.code = "TWITTER_CONFIG_MISSING";
     throw err;
@@ -17,8 +19,9 @@ async function fetchTwitterMentions({ keyword, limit = 20, hours }) {
   const effectiveHours = resolveHours("twitter", hours);
   const { start } = getWindowRange(effectiveHours);
 
-  // Twitter API.io endpoint
-  const url = "https://api.twitterapi.io/twitter/tweet/advanced_search";
+  const url = useBlipbird
+    ? "https://api.blipbird.com/twitter/tweet/advanced_search"
+    : "https://api.twitterapi.io/twitter/tweet/advanced_search";
 
   // Format date for Twitter API.io query (format: YYYY-MM-DD_HH:MM:SS_UTC)
   // Example: 2021-12-31_23:59:59_UTC
@@ -52,9 +55,8 @@ async function fetchTwitterMentions({ keyword, limit = 20, hours }) {
         url,
         {
           params: requestParams,
-          headers: {
-            "X-API-Key": env.twitterApiKey,
-          },
+          headers: { "X-API-Key": apiKey },
+          maxRedirects: 0,
         },
         {
           maxRetries: 2,
@@ -68,6 +70,9 @@ async function fetchTwitterMentions({ keyword, limit = 20, hours }) {
         }
       );
 
+      if (useBlipbird && (res.data?.status === "error" || !Array.isArray(res.data?.tweets))) {
+        throw new Error("Invalid Twitter search response");
+      }
       const tweets = res.data?.tweets || [];
       allTweets = allTweets.concat(tweets);
 
@@ -83,14 +88,15 @@ async function fetchTwitterMentions({ keyword, limit = 20, hours }) {
       }
     }
 
-    // If time-constrained query returned 0, fallback to general keyword query
-    if (allTweets.length === 0) {
+    // Keep the legacy retry only. The query above already uses the bare keyword.
+    if (!useBlipbird && allTweets.length === 0) {
       await new Promise((resolve) => setTimeout(resolve, 5500));
       const broadRes = await get(
         url,
         {
           params: { query: keyword, queryType: "Latest" },
-          headers: { "X-API-Key": env.twitterApiKey },
+          headers: { "X-API-Key": apiKey },
+          maxRedirects: 0,
         },
         {
           maxRetries: 1,
@@ -103,7 +109,7 @@ async function fetchTwitterMentions({ keyword, limit = 20, hours }) {
       }
     }
 
-    // Fallback to official Twitter v2 API if Twitter API.io returned empty and bearer token is present
+    // Keep the official v2 fallback for an empty result with a configured bearer.
     if (allTweets.length === 0 && env.twitterBearerToken) {
       try {
         const v2Res = await get(
@@ -174,7 +180,7 @@ async function fetchTwitterMentions({ keyword, limit = 20, hours }) {
     // Enhance error message for DNS errors
     if (error.code === "ENOTFOUND" || error.code === "EAI_AGAIN") {
       const err = new Error(
-        `Failed to connect to Twitter API.io. DNS resolution failed. Please check your internet connection and verify the API endpoint is correct. Original error: ${error.message}`
+        `Failed to connect to the Twitter search provider. DNS resolution failed. Please check your internet connection and verify the API endpoint is correct. Original error: ${error.message}`
       );
       err.status = 503;
       err.code = "TWITTER_DNS_ERROR";
@@ -190,7 +196,7 @@ async function fetchTwitterMentions({ keyword, limit = 20, hours }) {
         apiError.detail ||
         error.message;
 
-      const err = new Error(`Twitter API.io error: ${errorMessage}`);
+      const err = new Error(`Twitter search error: ${errorMessage}`);
       err.status = error.response.status;
       err.code = apiError.code || "TWITTER_API_ERROR";
       err.details = apiError;
